@@ -35,8 +35,8 @@
     "build:type": "tsc -d --noEmit false --emitDeclarationOnly --outDir dist",
     "build:umd": "bunx rollup dist/index.js --file dist/index.umd.js --format umd --name \"main\"",
     "prerelease": "bun run build && bun run test",
-    "release": "bunx standard-version && git push --follow-tags && npm publish",
-    "test": "bun test"
+    "release": "bunx standard-version && git push --follow-tags",
+    "test": "bun test tests"
   },
   "dependencies": {
     "@types/yargs": "^17.0.33",
@@ -83,5 +83,12 @@
   },
   "peerDependencies": {
     "typescript": "^5.5.4"
+  },
+  "rustify": {
+    "mode": "hybrid",
+    "bins": {
+      "globflow": "globflow"
+    },
+    "rootEnv": "GLOBFLOW_PACKAGE_ROOT"
   }
 }

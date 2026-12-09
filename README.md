@@ -90,3 +90,11 @@ If you find any issues or have suggestions, feel free to open an issue or create
 ## Maintainers
 
 - [snomiao](https://github.com/snomiao)
+
+## Native CLI packaging
+
+The release workflow builds the Rust CLI for macOS, Windows and Linux on x64 and arm64. Rust handles the version and single, flat filename patterns such as `globflow "*.json"` in directories with a supported root `.gitignore`. Recursive patterns, complex ignore rules and Markdown rendering use the bundled Bun implementation. Set `GLOBFLOW_NO_NATIVE=1` to run that implementation explicitly.
+
+The npm launcher prefers Bun and its postinstall selects Node on a Node-only machine. With pnpm, approve globflow's install script where required. The JavaScript scan fallback uses Bun.
+
+To release, configure the npm trusted publisher for this repository and `rust-npm-release.yml`, then use `bun run release`. The version tag starts the build, install checks, npm publication and public-install verification. Pull requests and manual rehearsal runs build and test the package.
