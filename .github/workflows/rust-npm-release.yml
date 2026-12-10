@@ -41,19 +41,47 @@ jobs:
       smoke-extra: |
         [native] globflow -v
         [handback] globflow --help => Glob scan current dir
-        [handback] globflow scan __globflow_missing__ --md -m tested => tested
       smoke-no-binary: |
         globflow --version
         globflow --help => Glob scan current dir
-        globflow scan __globflow_missing__ --md -m tested => tested
       smoke-node-only: |
         globflow --version
         [handback] globflow --help => Glob scan current dir
-        [handback] globflow scan __globflow_missing__ --md -m tested => tested
       parity-platforms: '["linux-x64","darwin-arm64","win32-x64"]'
       parity: bun install --frozen-lockfile && bun run build:cli && bun test tests
+  installed-scanner:
+    needs: [build, version]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: snomiao/rustify
+          ref: releases/v1
+          path: rustify
+          sparse-checkout: templates/npm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-dist
+          path: npm-dist
+      - name: Scan a project using its installed CLI on Node alone
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          chmod +x npm-dist/*/bin/*
+          mkdir -p "$RUNNER_TEMP/scan-project/notes"
+          cd "$RUNNER_TEMP/scan-project"
+          echo '*.log' > .gitignore
+          echo 'fixture body' > notes/demo.md
+          smoke="$GITHUB_WORKSPACE/rustify/templates/npm/smoke.mjs"
+          args=(--dist "$GITHUB_WORKSPACE/npm-dist" --installer npm --runtime node --run 'globflow --version' --expect "$VERSION")
+          node "$smoke" "${args[@]}" --also '[handback] globflow scan **/*.md --md => fixture body'
+          node "$smoke" "${args[@]}" --no-binary --also 'globflow scan **/*.md --md => fixture body'
   publish:
-    needs: build
+    needs: [build, installed-scanner]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -70,12 +98,9 @@ jobs:
       smoke-extra: |
         [native] globflow -v
         [handback] globflow --help => Glob scan current dir
-        [handback] globflow scan __globflow_missing__ --md -m tested => tested
       smoke-no-binary: |
         globflow --version
         globflow --help => Glob scan current dir
-        globflow scan __globflow_missing__ --md -m tested => tested
       smoke-node-only: |
         globflow --version
         [handback] globflow --help => Glob scan current dir
-        [handback] globflow scan __globflow_missing__ --md -m tested => tested
