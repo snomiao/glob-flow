@@ -31,6 +31,7 @@ const cases: Case[] = [
   { title: "literal filename", args: ["scan", "first.txt"], native: true, expected: "first.txt\n" },
   { title: "default command", args: ["notes.md"], native: true, expected: "notes.md\n" },
   { title: "root glob, including dotfiles in scan order", args: ["scan", "*.txt"], native: true, contains: [".dot.txt", "first.txt", "next.txt"] },
+  { title: "relative literal follows the platform", args: ["./first.txt"], native: true, contains: ["first.txt"] },
   { title: "preserve relative path", args: ["./*.txt"], native: true, contains: ["first.txt"] },
   { title: "gitignore negation", args: ["scan", "*.log"], native: true, expected: "important.log\n" },
   { title: "literal case follows this volume", args: ["FIRST.TXT"], native: true },

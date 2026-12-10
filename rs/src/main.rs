@@ -58,7 +58,7 @@ fn ignore_rules(text: &str) -> Result<Vec<(bool, Pattern<'_>)>, HandBack> {
 
 fn scan(arg: &str) -> Result<String, HandBack> {
     let (prefix, glob) = if let Some(glob) = arg.strip_prefix("./") {
-        ("./", glob)
+        (if cfg!(windows) { ".\\" } else { "./" }, glob)
     } else {
         ("", arg)
     };
@@ -89,7 +89,7 @@ fn scan(arg: &str) -> Result<String, HandBack> {
     if pattern.end.is_none() {
         // Bun uses the requested spelling for a literal on a case-insensitive volume.
         return match fs::symlink_metadata(arg) {
-            Ok(meta) if meta.is_file() && included(glob) => Ok(format!("{arg}\n")),
+            Ok(meta) if meta.is_file() && included(glob) => Ok(format!("{prefix}{glob}\n")),
             Ok(meta) if meta.is_file() || meta.is_dir() => Ok(String::new()),
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
             _ => Err(HandBack),
