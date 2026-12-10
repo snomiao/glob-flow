@@ -1,6 +1,21 @@
 import ignore from "ignore";
+import fastGlob from "fast-glob";
+import { readText } from "./read-text";
 import path from "path";
 import { nil, sf } from "sflow";
+
+function scan(pattern: string): AsyncIterable<string> {
+  if (typeof Bun !== "undefined") return new Bun.Glob(pattern).scan({ dot: true });
+  return scanNode(pattern);
+}
+
+async function* scanNode(pattern: string) {
+  for await (const file of fastGlob.stream(pattern, { dot: true, onlyFiles: true, followSymbolicLinks: false })) {
+    const name = String(file);
+    const result = pattern.startsWith("./") && !name.startsWith("./") ? "./" + name : name;
+    yield path.sep === "/" ? result : result.replaceAll("/", path.sep);
+  }
+}
 
 /**
  * globflow
@@ -11,7 +26,7 @@ export default function globFlow(globs: string[]) {
     .map((ignoreFilter) =>
       sf(globs)
         .map((glob) =>
-          sf(new Bun.Glob(glob).scan({ dot: true })).filter((f) =>
+          sf(scan(glob)).filter((f) =>
             ignoreFilter(f)
           )
         )
@@ -23,8 +38,8 @@ export default function globFlow(globs: string[]) {
 /** emit: [filter()], use  */
 async function getIgnoreFilter() {
   const defaultIgnore = ['.git']
-  return await sf(new Bun.Glob("./.gitignore").scan({ dot: true }))
-    .pMap(async (f) => [f, await Bun.file(f).text().catch(nil)] as const)
+  return await sf(scan("./.gitignore"))
+    .pMap(async (f) => [f, await readText(f).catch(nil)] as const)
     .reduce(
       (map, [k, v]) => (v ? map.set(k, v) : (map.delete(k), map)),
       new Map<string, string>()

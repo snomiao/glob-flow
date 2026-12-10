@@ -1,0 +1,106 @@
+name: Native npm release
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: package
+        run: |
+          version=$(node -e '
+            const {version} = require("./package.json");
+            const stable = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)/;
+            if (typeof version !== "string" || stable.exec(version)?.[0] !== version) {
+              throw new Error("Publishing to latest requires a stable X.Y.Z version");
+            }
+            process.stdout.write(version);
+          ')
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo 'The release tag must match the package version.' >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+  build:
+    needs: version
+    uses: snomiao/rustify/.github/workflows/rust-npm-build.yml@releases/v1
+    with:
+      manifest: rs/Cargo.toml
+      bins: globflow
+      version: ${{ needs.version.outputs.version }}
+      js-build: bun install --frozen-lockfile && bun run build
+      smoke: globflow --version
+      smoke-extra: |
+        [native] globflow -v
+        [handback] globflow --help => Glob scan current dir
+      smoke-no-binary: |
+        globflow --version
+        globflow --help => Glob scan current dir
+      smoke-node-only: |
+        globflow --version
+        [handback] globflow --help => Glob scan current dir
+      parity-platforms: '["linux-x64","darwin-arm64","win32-x64"]'
+      parity: bun install --frozen-lockfile && bun run build:cli && bun test tests
+  installed-scanner:
+    needs: [build, version]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: snomiao/rustify
+          ref: releases/v1
+          path: rustify
+          sparse-checkout: templates/npm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-dist
+          path: npm-dist
+      - name: Scan a project using its installed CLI on Node alone
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          chmod +x npm-dist/*/bin/*
+          mkdir -p "$RUNNER_TEMP/scan-project/notes"
+          cd "$RUNNER_TEMP/scan-project"
+          echo '*.log' > .gitignore
+          echo 'fixture body' > notes/demo.md
+          smoke="$GITHUB_WORKSPACE/rustify/templates/npm/smoke.mjs"
+          args=(--dist "$GITHUB_WORKSPACE/npm-dist" --installer npm --runtime node --run 'globflow --version' --expect "$VERSION")
+          node "$smoke" "${args[@]}" --also '[handback] globflow scan **/*.md --md => fixture body'
+          node "$smoke" "${args[@]}" --no-binary --also 'globflow scan **/*.md --md => fixture body'
+  publish:
+    needs: [build, installed-scanner]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: snomiao/rustify/actions/publish@releases/v1
+  verify:
+    needs: publish
+    uses: snomiao/rustify/.github/workflows/rust-npm-verify.yml@releases/v1
+    with:
+      smoke: globflow --version
+      smoke-extra: |
+        [native] globflow -v
+        [handback] globflow --help => Glob scan current dir
+      smoke-no-binary: |
+        globflow --version
+        globflow --help => Glob scan current dir
+      smoke-node-only: |
+        globflow --version
+        [handback] globflow --help => Glob scan current dir
