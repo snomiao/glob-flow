@@ -4,7 +4,8 @@ import { version } from "./package.json";
 import { sf } from "sflow";
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
-import globFlow from ".";
+import globFlow from "./index";
+import { readText } from "./read-text";
 
 await yargs(hideBin(process.argv))
   .command(
@@ -38,7 +39,7 @@ await yargs(hideBin(process.argv))
             ? r
                 .map(
                   async (f) =>
-                    `## ${f}\n\n${"```\n"}${await Bun.file(f).text()}${"\n```"}`
+                    `## ${f}\n\n${"```\n"}${await readText(f)}${"\n```"}`
                 )
                 .concat(...(!argv.m ? [] : [sf([argv.m])]))
                 .join("\n")

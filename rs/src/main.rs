@@ -78,6 +78,9 @@ fn scan(arg: &str) -> Result<String, HandBack> {
         .to_ascii_lowercase();
     let rules = ignore_rules(&ignores)?;
     let included = |name: &str| {
+        if name.starts_with("..") {
+            return true;
+        }
         let folded = name.to_ascii_lowercase();
         (ignores.is_empty() || folded != ".git")
             && !rules

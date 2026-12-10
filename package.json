@@ -30,8 +30,8 @@
   ],
   "scripts": {
     "build": "bun build:type && bun build:cli && bun build:js && bun build:umd",
-    "build:cli": "bun build cli.ts --target=bun --outdir=bin",
-    "build:js": "bun build . --outdir=dist",
+    "build:cli": "bun build cli.ts --target=node --external fast-glob --outdir=bin",
+    "build:js": "bun build . --target=node --external fast-glob --outdir=dist",
     "build:type": "tsc -d --noEmit false --emitDeclarationOnly --outDir dist",
     "build:umd": "bunx rollup dist/index.js --file dist/index.umd.js --format umd --name \"main\"",
     "prerelease": "bun run build && bun run test",
@@ -50,6 +50,7 @@
     "diff-sequences": "^29.6.3",
     "escape-string-regexp": "^2.0.0",
     "expect": "^29.7.0",
+    "fast-glob": "^3.3.3",
     "fill-range": "^7.1.1",
     "graceful-fs": "^4.2.11",
     "has-flag": "^4.0.0",
@@ -89,5 +90,8 @@
       "globflow": "globflow"
     },
     "rootEnv": "GLOBFLOW_PACKAGE_ROOT"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }
